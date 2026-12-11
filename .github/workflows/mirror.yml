@@ -46,5 +46,5 @@ jobs:
           else
             gh release create "${tag}" /tmp/pkg/*.tar.gz \
               --title "${tag}" \
-              --notes "Trimmed mirror of Percona Server ${{ matrix.full }} (lib/plugin/audit_log.so only; glibc2.31, glibc2.35)"
+              --notes "Repackaged Percona Server ${{ matrix.full }} tarballs (lib/plugin/audit_log.so only): glibc2.31 (Ubuntu 20.04 focal), glibc2.35 (Ubuntu 22.04 jammy & Ubuntu 24.04 noble)."
           fi
