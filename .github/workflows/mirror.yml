@@ -20,23 +20,31 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Download and release Percona Server ${{ matrix.full }}
+      - name: Download, trim to audit_log.so, and release Percona Server ${{ matrix.full }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p /tmp/dl
+          mkdir -p /tmp/dl /tmp/pkg
           for glibc in glibc2.31 glibc2.35; do
-            file="Percona-Server-${{ matrix.full }}-Linux.x86_64.${glibc}.tar.gz"
+            stem="Percona-Server-${{ matrix.full }}-Linux.x86_64.${glibc}"
+            file="${stem}.tar.gz"
             url="https://downloads.percona.com/downloads/Percona-Server-${{ matrix.base }}/Percona-Server-${{ matrix.full }}/binary/tarball/${file}"
             echo "Downloading ${url}..."
             curl -fSL --retry 3 --retry-delay 5 -o "/tmp/dl/${file}" "${url}"
-            ls -lh "/tmp/dl/${file}"
+
+            rm -rf /tmp/extract && mkdir -p /tmp/extract
+            tar -xzf "/tmp/dl/${file}" -C /tmp/extract --wildcards "*/lib/plugin/audit_log.so"
+            rm -f "/tmp/dl/${file}"
+
+            top_dir=$(find /tmp/extract -mindepth 1 -maxdepth 1 -type d | head -n 1 | xargs basename)
+            tar -czf "/tmp/pkg/${file}" -C /tmp/extract "${top_dir}/lib/plugin/audit_log.so"
+            ls -lh "/tmp/pkg/${file}"
           done
           tag="Percona-Server-${{ matrix.full }}"
           if gh release view "${tag}" >/dev/null 2>&1; then
-            gh release upload "${tag}" /tmp/dl/*.tar.gz --clobber
+            gh release upload "${tag}" /tmp/pkg/*.tar.gz --clobber
           else
-            gh release create "${tag}" /tmp/dl/*.tar.gz \
+            gh release create "${tag}" /tmp/pkg/*.tar.gz \
               --title "${tag}" \
-              --notes "Mirror of Percona Server ${{ matrix.full }} binary tarballs (glibc2.31, glibc2.35)"
+              --notes "Trimmed mirror of Percona Server ${{ matrix.full }} (lib/plugin/audit_log.so only; glibc2.31, glibc2.35)"
           fi
